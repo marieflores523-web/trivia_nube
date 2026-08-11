@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Kahoot! - Reto Universitario</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
+    body { background-color: #46178f; color: #ffffff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    .container { width: 100%; max-width: 900px; background: #ffffff; color: #333333; border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); text-align: center; position: relative; overflow: hidden; }
+    h1 { font-size: 2.5rem; color: #46178f; margin-bottom: 10px; font-weight: 900; }
+    p.subtitle { color: #666; margin-bottom: 25px; font-weight: 700; }
+    .api-section { background: #f3f0f9; padding: 20px; border-radius: 12px; margin-bottom: 25px; border: 2px dashed #864cbf; }
+    .btn { background-color: #26890c; color: white; border: none; padding: 18px 36px; font-size: 1.3rem; font-weight: bold; border-radius: 12px; cursor: pointer; transition: transform 0.1s, background-color 0.2s; box-shadow: 0 5px 0 #185906; margin: 10px; }
+    .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+    .btn:active { transform: translateY(2px); box-shadow: none; }
+    .game-stats { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 1.2rem; font-weight: bold; }
+    .stat-box { background: #f0f0f0; padding: 10px 20px; border-radius: 20px; color: #333; }
+    .timer-circle { width: 65px; height: 65px; border-radius: 50%; background: #864cbf; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 900; }
+    .question-box { background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 15px; padding: 25px; margin-bottom: 25px; min-height: 100px; display: flex; align-items: center; justify-content: center; }
+    .question-text { font-size: 1.4rem; font-weight: 700; color: #222; }
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .option-btn { color: white; border: none; padding: 20px; border-radius: 12px; font-size: 1.1rem; font-weight: 700; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; transition: opacity 0.2s, transform 0.1s; min-height: 80px; }
+    .option-btn:hover { opacity: 0.9; transform: scale(1.02); }
+    .option-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+    .opt-0 { background-color: #e21b3c; }
+    .opt-1 { background-color: #1368ce; }
+    .opt-2 { background-color: #d89e00; }
+    .opt-3 { background-color: #26890c; }
+    .shape { font-size: 1.4rem; }
+    .feedback { margin-top: 20px; padding: 15px; border-radius: 10px; font-weight: bold; font-size: 1.1rem; display: none; }
+    .feedback.correct { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .feedback.incorrect { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>☁️ CLOUD TRIVIA!</h1>
+    <p class="subtitle">Demuestra tus conocimientos de Computación en la Nube</p>
+
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen">
+      <div class="api-section">
+        <h3>🎮 Modo de Juego Extendido (45 Segundos)</h3>
+        <p style="margin-top: 8px; color: #555;">Preguntas aleatorias con mayor tiempo de lectura por pregunta.</p>
+      </div>
+      <button class="btn" onclick="startRandomGame()">🎲 INICIAR PARTIDA</button>
+    </div>
+
+    <!-- GAMEPLAY SCREEN -->
+    <div id="game-screen" class="hidden">
+      <div class="game-stats">
+        <div class="stat-box">Pregunta: <span id="q-num">1</span>/5</div>
+        <div class="timer-circle" id="timer">45</div>
+        <div class="stat-box">Puntos: <span id="score">0</span></div>
+      </div>
+
+      <div class="question-box">
+        <div class="question-text" id="question">Cargando pregunta...</div>
+      </div>
+
+      <div class="options-grid" id="options">
+        <button class="option-btn opt-0" onclick="selectAnswer(0)"><span class="shape">▲</span> <span id="opt0-text">Opción 1</span></button>
+        <button class="option-btn opt-1" onclick="selectAnswer(1)"><span class="shape">◆</span> <span id="opt1-text">Opción 2</span></button>
+        <button class="option-btn opt-2" onclick="selectAnswer(2)"><span class="shape">●</span> <span id="opt2-text">Opción 3</span></button>
+        <button class="option-btn opt-3" onclick="selectAnswer(3)"><span class="shape">■</span> <span id="opt3-text">Opción 4</span></button>
+      </div>
+
+      <div id="feedback" class="feedback"></div>
+      <button id="next-btn" class="btn hidden" style="margin-top: 20px;" onclick="nextQuestion()">Siguiente Pregunta ➡️</button>
+    </div>
+
+    <!-- FINAL SCREEN -->
+    <div id="final-screen" class="hidden">
+      <h2 style="font-size: 2rem; color: #46178f; margin-bottom: 15px;">🎉 ¡Juego Completado!</h2>
+      <p style="font-size: 1.5rem; margin-bottom: 20px;">Tu puntuación final es: <strong id="final-score" style="color: #26890c;">0</strong> pts</p>
+      <p id="final-eval" style="margin-bottom: 25px; font-weight: bold;"></p>
+      <button class="btn" onclick="resetToSetup()">🔄 Jugar de Nuevo</button>
+    </div>
+  </div>
+
+  <script>
+    let questions = [];
+    let currentQ = 0;
+    let score = 0;
+    let timer;
+    const TIME_PER_QUESTION = 45; // ⏱️ Tiempo configurado en segundos
+    let timeLeft = TIME_PER_QUESTION;
+    let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const questionBank = [
+      {
+        question: "¿Qué modelo de servicio ofrece infraestructura como máquinas virtuales y almacenamiento?",
+        options: ["SaaS", "IaaS", "PaaS", "FaaS"],
+        correct: 1,
+        explanation: "IaaS (Infrastructure as a Service) provee recursos informáticos básicos como servidores y redes."
+      },
+      {
+        question: "¿Cuál de los siguientes es un ejemplo clásico de servicio SaaS?",
+        options: ["Amazon EC2", "Google Cloud Storage", "Gmail / Google Workspace", "AWS Lambda"],
+        correct: 2,
+        explanation: "SaaS provee software completamente funcional listo para usar mediante el navegador."
+      },
+      {
+        question: "¿Qué característica de la nube permite aumentar o reducir recursos según la demanda?",
+        options: ["Virtualización fija", "Elasticidad y Escalabilidad", "Servidor Dedicado", "Ancho de banda estático"],
+        correct: 1,
+        explanation: "La elasticidad permite adaptar los recursos en tiempo real acorde al tráfico existente."
+      },
+      {
+        question: "¿Qué término describe ejecutar código sin gestionar servidores directamente?",
+        options: ["Serverless / FaaS", "Bare Metal", "On-Premises", "Monolito en la nube"],
+        correct: 0,
+        explanation: "Serverless (como AWS Lambda) abstrae completamente la administración de la infraestructura."
+      },
+      {
+        question: "¿A qué se refiere el modelo de Nube Híbrida?",
+        options: ["Usar solo servidores locales", "Combinar nube privada con nube pública", "Usar dos proveedores públicos", "Redes sin conexión a internet"],
+        correct: 1,
+        explanation: "La nube híbrida conecta infraestructura propia (privada) con servicios de nubes públicas."
+      },
+      {
+        question: "¿Cuál de estas no es una de las grandes plataformas globales de nube pública?",
+        options: ["Amazon Web Services (AWS)", "Microsoft Azure", "Google Cloud Platform (GCP)", "Apache HTTP Server"],
+        correct: 3,
+        explanation: "Apache HTTP Server es un software servidor web, no un proveedor de nube pública."
+      },
+      {
+        question: "¿Qué modelo de servicio es ideal para desarrolladores que solo quieren subir código sin configurar SO?",
+        options: ["IaaS", "PaaS", "CaaS", "Hardware as a Service"],
+        correct: 1,
+        explanation: "PaaS (Platform as a Service) proporciona entornos ya configurados para desarrollar y desplegar código."
+      },
+      {
+        question: "¿Qué concepto asegura que si un servidor falla, otro toma su lugar sin interrumpir el servicio?",
+        options: ["Latencia baja", "Alta Disponibilidad (HA)", "Encriptación asimétrica", "Copia de seguridad manual"],
+        correct: 1,
+        explanation: "La Alta Disponibilidad garantiza la continuidad operativa reduciendo puntos únicos de falla."
+      }
+    ];
+
+    function shuffleArray(array) {
+      let shuffled = JSON.parse(JSON.stringify(array));
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    function playSound(type) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'correct') {
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      } else if (type === 'wrong') {
+        osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(180, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      }
+    }
+
+    function startRandomGame() {
+      let randomizedList = shuffleArray(questionBank).slice(0, 5);
+
+      questions = randomizedList.map(q => {
+        let optionsWithIndex = q.options.map((opt, idx) => ({ text: opt, isCorrect: idx === q.correct }));
+        let shuffledOpts = shuffleArray(optionsWithIndex);
+        
+        return {
+          question: q.question,
+          options: shuffledOpts.map(o => o.text),
+          correct: shuffledOpts.findIndex(o => o.isCorrect),
+          explanation: q.explanation
+        };
+      });
+
+      currentQ = 0;
+      score = 0;
+
+      document.getElementById('setup-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      clearInterval(timer);
+      timeLeft = TIME_PER_QUESTION;
+      document.getElementById('timer').innerText = timeLeft;
+      
+      const q = questions[currentQ];
+      document.getElementById('q-num').innerText = currentQ + 1;
+      document.getElementById('question').innerText = q.question;
+      document.getElementById('score').innerText = score;
+
+      document.getElementById('opt0-text').innerText = q.options[0];
+      document.getElementById('opt1-text').innerText = q.options[1];
+      document.getElementById('opt2-text').innerText = q.options[2];
+      document.getElementById('opt3-text').innerText = q.options[3];
+
+      const buttons = document.querySelectorAll('.option-btn');
+      buttons.forEach(btn => btn.disabled = false);
+
+      document.getElementById('feedback').style.display = 'none';
+      document.getElementById('next-btn').classList.add('hidden');
+
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('timer').innerText = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          selectAnswer(-1);
+        }
+      }, 1000);
+    }
+
+    function selectAnswer(selectedIndex) {
+      clearInterval(timer);
+      const q = questions[currentQ];
+      const buttons = document.querySelectorAll('.option-btn');
+      buttons.forEach(btn => btn.disabled = true);
+
+      const feedback = document.getElementById('feedback');
+      feedback.style.display = 'block';
+
+      if (selectedIndex === q.correct) {
+        const pointsEarned = 500 + (timeLeft * 15);
+        score += pointsEarned;
+        document.getElementById('score').innerText = score;
+        feedback.className = 'feedback correct';
+        feedback.innerHTML = `🎯 ¡CORRECTO! (+${pointsEarned} pts)<br><small>${q.explanation}</small>`;
+        playSound('correct');
+      } else {
+        feedback.className = 'feedback incorrect';
+        const reason = selectedIndex === -1 ? "⏱️ ¡Se acabó el tiempo!" : "❌ Respuesta incorrecta.";
+        feedback.innerHTML = `${reason}<br>La correcta era: <strong>${q.options[q.correct]}</strong>.<br><small>${q.explanation}</small>`;
+        playSound('wrong');
+      }
+
+      document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      currentQ++;
+      if (currentQ < questions.length) {
+        loadQuestion();
+      } else {
+        showFinalScreen();
+      }
+    }
+
+    function showFinalScreen() {
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('final-screen').classList.remove('hidden');
+      document.getElementById('final-score').innerText = score;
+
+      let msg = "";
+      if (score >= 3500) msg = "🏆 ¡Excelente! Eres un Arquitecto de Nube Senior.";
+      else if (score >= 2000) msg = "👍 ¡Buen trabajo! Tienes bases sólidas sobre la nube.";
+      else msg = "📚 Sigue estudiando los conceptos clave de Cloud Computing.";
+      
+      document.getElementById('final-eval').innerText = msg;
+    }
+
+    function resetToSetup() {
+      document.getElementById('final-screen').classList.add('hidden');
+      document.getElementById('setup-screen').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
